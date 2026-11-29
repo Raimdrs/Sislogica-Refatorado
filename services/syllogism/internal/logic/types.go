@@ -98,6 +98,26 @@ type Syllogism struct {
 	Conclusion Proposition `json:"conclusion"`
 }
 
+// NormalizeTermKey retorna a chave normalizada para identificar e comparar termos.
+// Se o termo for a notação canônica aristotélica ("T" para maior, "t" para menor, "M"/"m" para médio),
+// a distinção entre "T" (Maior) e "t" (Menor) é estritamente preservada ("T" != "t").
+// Para palavras e nomes da linguagem natural (ex: "Homens", "homens"), normaliza para minúsculas.
+func NormalizeTermKey(term string) string {
+	trimmed := strings.TrimSpace(term)
+	if trimmed == "T" || trimmed == "t" {
+		return trimmed // Preserva "T" (Maior) e "t" (Menor) como termos distintos!
+	}
+	if strings.EqualFold(trimmed, "m") {
+		return "M"
+	}
+	return strings.ToLower(trimmed)
+}
+
+// TermsMatch compara se dois termos são equivalentes, respeitando a distinção canônica T != t.
+func TermsMatch(term1, term2 string) bool {
+	return NormalizeTermKey(term1) == NormalizeTermKey(term2)
+}
+
 // IdentifiedTerms guarda a correlação dos termos identificados no argumento.
 type IdentifiedTerms struct {
 	MajorTerm  string `json:"major_term"`  // Termo Maior (T) - predicado da conclusão

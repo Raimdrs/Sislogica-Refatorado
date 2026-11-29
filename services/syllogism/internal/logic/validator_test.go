@@ -92,6 +92,39 @@ func TestValidSyllogism_Cesare(t *testing.T) {
 	}
 }
 
+func TestValidation_Diferenciacao_Canonica_T_e_t(t *testing.T) {
+	// Garante que 'T' (Termo Maior) e 't' (Termo Menor) não colapsem por case-insensitive
+	s := Syllogism{
+		Major:      prop(QuantifierE, "T", "M"),
+		Minor:      prop(QuantifierA, "t", "M"),
+		Conclusion: prop(QuantifierE, "t", "T"),
+	}
+
+	validator := NewValidator(ValidationOptions{StrictBoolean: true})
+	res := validator.Validate(s)
+
+	if len(res.Terms.AllTerms) != 3 {
+		t.Fatalf("Esperava exatamente 3 termos distintos [T, t, M], mas obteve %d: %v", len(res.Terms.AllTerms), res.Terms.AllTerms)
+	}
+	r1 := findRule(res.Rules, "V1")
+	if r1 == nil || !r1.Passed {
+		t.Errorf("Regra V1 falhou: %+v", r1)
+	}
+	r3 := findRule(res.Rules, "V3")
+	if r3 == nil || !r3.Passed {
+		t.Errorf("Regra V3 falhou: %+v", r3)
+	}
+	if !res.Valid {
+		t.Fatalf("Cesare deveria ser válido, mas falhou: %v", res.Fallacies)
+	}
+	if res.Mood != "EAE-2" {
+		t.Errorf("Esperava modo EAE-2, obteve %s", res.Mood)
+	}
+	if res.TraditionalName != "Cesare" {
+		t.Errorf("Esperava nome Cesare, obteve %s", res.TraditionalName)
+	}
+}
+
 func TestValidSyllogism_Camestres(t *testing.T) {
 	// Camestres (AEE-2):
 	// Todo T é M (A)

@@ -51,15 +51,14 @@ var classicalMoods = map[string]MoodInfo{
 // DetermineFigure identifica a figura do silogismo (1, 2, 3 ou 4) com base na posição do Termo Médio (M).
 // Retorna 0 se a posição de M for inconsistente com as quatro figuras clássicas.
 func DetermineFigure(middleTerm string, major, minor Proposition) int {
-	normM := strings.ToLower(strings.TrimSpace(middleTerm))
-	if normM == "" {
+	if strings.TrimSpace(middleTerm) == "" {
 		return 0
 	}
 
-	majorSubj := strings.ToLower(strings.TrimSpace(major.Subject)) == normM
-	majorPred := strings.ToLower(strings.TrimSpace(major.Predicate)) == normM
-	minorSubj := strings.ToLower(strings.TrimSpace(minor.Subject)) == normM
-	minorPred := strings.ToLower(strings.TrimSpace(minor.Predicate)) == normM
+	majorSubj := TermsMatch(major.Subject, middleTerm)
+	majorPred := TermsMatch(major.Predicate, middleTerm)
+	minorSubj := TermsMatch(minor.Subject, middleTerm)
+	minorPred := TermsMatch(minor.Predicate, middleTerm)
 
 	// 1ª Figura: M-T, t-M (M é sujeito na maior e predicado na menor)
 	if majorSubj && minorPred {

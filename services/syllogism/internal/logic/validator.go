@@ -150,7 +150,7 @@ func identifyTerms(major, minor, conclusion Proposition) IdentifiedTerms {
 	addTerm := func(term string) {
 		trimmed := strings.TrimSpace(term)
 		if trimmed != "" {
-			termSet[strings.ToLower(trimmed)] = struct{}{}
+			termSet[NormalizeTermKey(trimmed)] = struct{}{}
 		}
 	}
 
@@ -172,8 +172,9 @@ func identifyTerms(major, minor, conclusion Proposition) IdentifiedTerms {
 
 	// Caso com notação simbólica explícita (T, t, M)
 	hasExplicitCanonical := false
-	for _, t := range allTerms {
-		if strings.EqualFold(t, "m") || strings.EqualFold(t, "t") {
+	for _, raw := range []string{major.Subject, major.Predicate, minor.Subject, minor.Predicate, conclusion.Subject, conclusion.Predicate} {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "T" || trimmed == "t" || strings.EqualFold(trimmed, "m") {
 			hasExplicitCanonical = true
 			break
 		}
@@ -183,11 +184,11 @@ func identifyTerms(major, minor, conclusion Proposition) IdentifiedTerms {
 		for _, raw := range []string{major.Subject, major.Predicate, minor.Subject, minor.Predicate, conclusion.Subject, conclusion.Predicate} {
 			switch strings.TrimSpace(raw) {
 			case "M", "m":
-				identified.MiddleTerm = raw
+				identified.MiddleTerm = "M"
 			case "T":
-				identified.MajorTerm = raw
+				identified.MajorTerm = "T"
 			case "t":
-				identified.MinorTerm = raw
+				identified.MinorTerm = "t"
 			}
 		}
 	}
@@ -201,15 +202,9 @@ func identifyTerms(major, minor, conclusion Proposition) IdentifiedTerms {
 	}
 	if identified.MiddleTerm == "" {
 		// O termo médio é aquele que aparece nas premissas mas não na conclusão
-		concSubj := strings.ToLower(strings.TrimSpace(conclusion.Subject))
-		concPred := strings.ToLower(strings.TrimSpace(conclusion.Predicate))
-
 		for _, cand := range []string{major.Subject, major.Predicate} {
-			candNorm := strings.ToLower(strings.TrimSpace(cand))
-			if candNorm != "" && candNorm != concSubj && candNorm != concPred {
-				// Verifica se aparece também na premissa menor
-				if candNorm == strings.ToLower(strings.TrimSpace(minor.Subject)) ||
-					candNorm == strings.ToLower(strings.TrimSpace(minor.Predicate)) {
+			if !TermsMatch(cand, conclusion.Subject) && !TermsMatch(cand, conclusion.Predicate) {
+				if TermsMatch(cand, minor.Subject) || TermsMatch(cand, minor.Predicate) {
 					identified.MiddleTerm = cand
 					break
 				}
@@ -263,10 +258,9 @@ func validateV2(terms IdentifiedTerms, major, minor, conclusion Proposition) Val
 		}
 	}
 
-	normM := strings.ToLower(strings.TrimSpace(middle))
-	inMajor := strings.ToLower(strings.TrimSpace(major.Subject)) == normM || strings.ToLower(strings.TrimSpace(major.Predicate)) == normM
-	inMinor := strings.ToLower(strings.TrimSpace(minor.Subject)) == normM || strings.ToLower(strings.TrimSpace(minor.Predicate)) == normM
-	inConclusion := strings.ToLower(strings.TrimSpace(conclusion.Subject)) == normM || strings.ToLower(strings.TrimSpace(conclusion.Predicate)) == normM
+	inMajor := TermsMatch(major.Subject, middle) || TermsMatch(major.Predicate, middle)
+	inMinor := TermsMatch(minor.Subject, middle) || TermsMatch(minor.Predicate, middle)
+	inConclusion := TermsMatch(conclusion.Subject, middle) || TermsMatch(conclusion.Predicate, middle)
 
 	if inConclusion {
 		return ValidationRuleResult{
@@ -298,16 +292,12 @@ func validateV2(terms IdentifiedTerms, major, minor, conclusion Proposition) Val
 
 // V3 — Termos da Conclusão
 func validateV3(terms IdentifiedTerms, major, minor, conclusion Proposition) ValidationRuleResult {
-	minorTerm := terms.MinorTerm
-	majorTerm := terms.MajorTerm
+	concSubj := strings.TrimSpace(conclusion.Subject)
+	concPred := strings.TrimSpace(conclusion.Predicate)
 
-	normConcSubj := strings.ToLower(strings.TrimSpace(conclusion.Subject))
-	normConcPred := strings.ToLower(strings.TrimSpace(conclusion.Predicate))
-
-	// Caso canônico simbólico estrito: sujeito de conclusão deve ser t e predicado T
-	if (strings.EqualFold(conclusion.Subject, "t") && strings.EqualFold(conclusion.Predicate, "T")) ||
-		(strings.EqualFold(conclusion.Subject, "T") && strings.EqualFold(conclusion.Predicate, "t")) {
-		if strings.TrimSpace(conclusion.Subject) == "T" && strings.TrimSpace(conclusion.Predicate) == "t" {
+	// Caso canônico simbólico estrito:
+	if (concSubj == "T" && concPred == "t") || (concSubj == "t" && concPred == "T") {
+		if concSubj == "T" && concPred == "t" {
 			return ValidationRuleResult{
 				Code:    "V3",
 				Name:    "Termos da Conclusão",
@@ -316,15 +306,20 @@ func validateV3(terms IdentifiedTerms, major, minor, conclusion Proposition) Val
 				Details: "O sujeito da conclusão é o Termo Maior (T) e o predicado é o Termo Menor (t); a conclusão deve ser t-T.",
 			}
 		}
+		return ValidationRuleResult{
+			Code:    "V3",
+			Name:    "Termos da Conclusão",
+			Passed:  true,
+			Details: "A conclusão conecta o Termo Menor 't' (sujeito) ao Termo Maior 'T' (predicado).",
+		}
 	}
 
-	// Caso com termos nominais
-	if minorTerm != "" && majorTerm != "" {
-		normMinor := strings.ToLower(strings.TrimSpace(minorTerm))
-		normMajor := strings.ToLower(strings.TrimSpace(majorTerm))
+	minorTerm := terms.MinorTerm
+	majorTerm := terms.MajorTerm
 
+	if minorTerm != "" && majorTerm != "" {
 		// Inversão: Sujeito da conclusão é o Termo Maior e Predicado é o Termo Menor
-		if normConcSubj == normMajor && normConcPred == normMinor {
+		if TermsMatch(concSubj, majorTerm) && TermsMatch(concPred, minorTerm) {
 			return ValidationRuleResult{
 				Code:    "V3",
 				Name:    "Termos da Conclusão",
@@ -334,9 +329,8 @@ func validateV3(terms IdentifiedTerms, major, minor, conclusion Proposition) Val
 			}
 		}
 
-		// Valida se o sujeito da conclusão aparece na premissa menor
-		inMinor := strings.ToLower(strings.TrimSpace(minor.Subject)) == normConcSubj || strings.ToLower(strings.TrimSpace(minor.Predicate)) == normConcSubj
-		inMajor := strings.ToLower(strings.TrimSpace(major.Subject)) == normConcPred || strings.ToLower(strings.TrimSpace(major.Predicate)) == normConcPred
+		inMinor := TermsMatch(minor.Subject, concSubj) || TermsMatch(minor.Predicate, concSubj)
+		inMajor := TermsMatch(major.Subject, concPred) || TermsMatch(major.Predicate, concPred)
 
 		if !inMinor || !inMajor {
 			return ValidationRuleResult{
@@ -348,6 +342,14 @@ func validateV3(terms IdentifiedTerms, major, minor, conclusion Proposition) Val
 			}
 		}
 	}
+
+	return ValidationRuleResult{
+		Code:    "V3",
+		Name:    "Termos da Conclusão",
+		Passed:  true,
+		Details: fmt.Sprintf("A conclusão conecta o Termo Menor %q (sujeito) ao Termo Maior %q (predicado).", conclusion.Subject, conclusion.Predicate),
+	}
+}
 
 	return ValidationRuleResult{
 		Code:    "V3",

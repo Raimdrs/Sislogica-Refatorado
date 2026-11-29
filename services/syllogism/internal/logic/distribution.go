@@ -25,24 +25,20 @@ type TermDistributionInfo struct {
 }
 
 // CheckTermDistribution verifica se um termo específico está distribuído em uma dada proposição.
-// A comparação de termos ignora maiúsculas/minúsculas e espaços em excesso.
+// A comparação preserva a distinção estrita entre o Termo Maior 'T' e o Termo Menor 't'.
 func CheckTermDistribution(term string, p Proposition) TermDistributionInfo {
-	normalizedTarget := strings.ToLower(strings.TrimSpace(term))
-	normSubject := strings.ToLower(strings.TrimSpace(p.Subject))
-	normPredicate := strings.ToLower(strings.TrimSpace(p.Predicate))
-
 	info := TermDistributionInfo{
 		Term: term,
 	}
 
-	if normSubject != "" && normSubject == normalizedTarget {
+	if TermsMatch(p.Subject, term) {
 		info.InSubject = true
 		if IsSubjectDistributed(p.Quantifier) {
 			info.Distributed = true
 		}
 	}
 
-	if normPredicate != "" && normPredicate == normalizedTarget {
+	if TermsMatch(p.Predicate, term) {
 		info.InPredicate = true
 		if IsPredicateDistributed(p.Quantifier) {
 			info.Distributed = true
