@@ -34,13 +34,18 @@ O **Sílógica** é uma plataforma educacional voltada ao ensino e à prática d
 
 ## 3. Arquitetura do Sistema
 
-O sistema adota **Clean Architecture** estrita no serviço principal (`api/`, fiscalizada automaticamente via **ArchUnit** em `ArchitectureTest.java`) e delega o processamento combinatório *CPU-bound* ($O(2^n)$) de parsing AST e comparação de tabelas-verdade a um **microsserviço dedicado e *stateless* em Go** (`services/parser/`), comunicado via **gRPC / Protocol Buffers v3 (`sislogica.parser.v1`)** com prazo obrigatório (`withDeadlineAfter`) e **degradação graciosa** (fallback local quando o serviço Go está inacessível).
+O sistema adota **Clean Architecture** estrita no serviço principal (`api/`, fiscalizada automaticamente via **ArchUnit** em `ArchitectureTest.java`) e delega as tarefas especializadas de lógica formal a **microsserviços dedicados e *stateless* em Go** (`services/`):
+* **Parser Lógico (`services/parser/`):** parsing formal de fórmulas proposicionais, geração de Árvore Sintática Abstrata (**AST**) e avaliação combinatória de equivalência lógica ($2^n$) com contraexemplo via **gRPC / Protobuf v3 (`sislogica.parser.v1`)** com prazo obrigatório (`withDeadlineAfter`) e **degradação graciosa** (fallback local).
+* **Validador de Silogismos (`services/syllogism/cmd/validator`):** validação das 12 regras aristotélicas e modernas (**V1 a V12**), identificação de falácias, figura (1ª a 4ª) e modo (ex.: `AAA-1`, `EAE-2`) via HTTP/REST com timeout e fallback local.
+* **Redutor de Silogismos (`services/syllogism/cmd/reducer`):** redução formal dos modos das Figuras 2, 3 e 4 para a 1ª figura (*Barbara, Celarent, Darii, Ferio*) através das operações mnemônicas clássicas (*s, p, m, c*) via HTTP/REST.
 
 ```mermaid
 flowchart LR
     Client["Cliente / Front-end / curl"] -->|"HTTP REST / JSON\n(Problem Details RFC 9457)"| API["API Principal\n(Java 21 + Quarkus 3.15)\nPorta 8080"]
     API -->|"SQL / JDBC + Flyway V1-V5\n+ Cache Caffeine"| DB[("PostgreSQL 16\n(Local Docker / Neon Cloud)\nPorta 5432")]
-    API -->|"gRPC / Protobuf v3\nsislogica.parser.v1\n(Deadline + Fallback Local)"| GO["Microsserviço Parser Lógico\n(Go 1.22 Stateless)\nPorta 50051"]
+    API -->|"gRPC / Protobuf v3\nsislogica.parser.v1\n(Deadline + Fallback Local)"| GO_PARSER["Microsserviço Parser Lógico\n(Go 1.22 Stateless)\nPorta 50051"]
+    API -->|"HTTP / JSON (Timeout + Fallback)\nValidação V1-V12"| GO_VAL["Microsserviço Validador Silogismos\n(Go 1.22 Stateless)\nPorta 50052"]
+    API -->|"HTTP / JSON (Timeout + Fallback)\nRedução 1ª Figura"| GO_RED["Microsserviço Redutor Silogismos\n(Go 1.22 Stateless)\nPorta 50053"]
 ```
 
 ### Estrutura do Monorepo
@@ -58,7 +63,7 @@ flowchart LR
 │       │   │   ├── service/       # Casos de uso / Serviços de aplicação + Cache Caffeine
 │       │   │   ├── dto/           # Objetos de transferência + ProblemDetails (RFC 9457)
 │       │   │   ├── domain/        # Camada 100% pura (model, logic, repository ports) — Zero frameworks/gRPC
-│       │   │   └── infrastructure/# Adaptadores de saída (Panache/JPA, cliente gRPC com deadline/fallback, ExceptionMappers)
+│       │   │   └── infrastructure/# Adaptadores de saída (Panache/JPA, clientes gRPC/HTTP com deadline/fallback, ExceptionMappers)
 │       │   ├── proto/             # Contrato Protobuf sincronizado para geração de stubs quarkus-grpc
 │       │   └── resources/
 │       │       └── db/migration/  # Migrações versionadas Flyway (V1 a V5)
@@ -69,12 +74,19 @@ flowchart LR
 │   ├── internal/domain/           # Domínio 100% Go puro (context.Context, errors.Is, %w, AST e testes de prazo)
 │   ├── internal/grpcserver/       # Adaptador gRPC + Health Check (SERVING) + Reflection + testes bufconn
 │   └── main.go                    # Entrypoint com GracefulStop (SIGTERM/SIGINT) e flag -healthcheck
+├── services/syllogism/            # Microsserviços Go de Silogismos (Validação V1..V12 e Redução)
+│   ├── Dockerfile                 # Build multi-stage para os binários de validação e redução
+│   ├── README.md                  # Documentação das 12 regras aristotélicas e endpoints
+│   ├── cmd/
+│   │   ├── validator/main.go      # Servidor HTTP do validador de silogismos (porta 50052)
+│   │   └── reducer/main.go        # Servidor HTTP do redutor de silogismos (porta 50053)
+│   └── internal/logic/            # Domínio puro (types, distribution, figures, validator V1-V12, reducer)
 ├── docs/
 │   ├── decisoes/                  # ADRs (001-servico-go.md e 002-implantacao.md)
 │   ├── funcionalidades.md         # Guia detalhado das rotas REST
 │   ├── funcionalidades-go-grpc.md # Guia detalhado do servidor gRPC em Go
 │   └── uso-de-ia.md               # Registro de uso de ferramentas de IA
-├── docker-compose.yml             # Orquestração completa: postgres + parser (Go) + api (Quarkus) todos com healthcheck
+├── docker-compose.yml             # Orquestração completa: postgres + parser + validator + reducer + api
 ├── render.yaml                    # Blueprint declarativo para deploy da API no Render com banco Neon
 └── LICENSE                        # Licença MIT
 ```
@@ -112,13 +124,13 @@ Para desenvolvimento e execução local fora do Docker:
 
 ### Opção A — Pilha Completa via Docker Compose (Recomendado)
 
-Em um clone limpo, **não é necessário criar `.env` nem instalar Java ou Go**. Um único comando compila e sobe o **PostgreSQL 16**, o **Microsserviço Go (gRPC)** e a **API Quarkus (REST)**, aguardando os health checks (`service_healthy`):
+Em um clone limpo, **não é necessário criar `.env` nem instalar Java ou Go**. Um único comando compila e sobe o **PostgreSQL 16**, o **Microsserviço Go (gRPC Parser)**, os **Microsserviços Go de Silogismos (Validador e Redutor)** e a **API Quarkus (REST)**, aguardando os health checks (`service_healthy`):
 
 ```bash
 docker compose up -d --build
 ```
 
-Verifique que os 3 serviços estão saudáveis (`healthy`):
+Verifique que os 5 serviços estão saudáveis (`healthy`):
 
 ```bash
 docker compose ps
@@ -126,10 +138,12 @@ docker compose ps
 
 Saída esperada:
 ```text
-NAME                 IMAGE               STATUS                   PORTS
-sislogica-postgres   postgres:16-alpine  Up (healthy)             0.0.0.0:5432->5432/tcp
-sislogica-parser     sislogica-parser    Up (healthy)             0.0.0.0:50051->50051/tcp
-sislogica-api        sislogica-api       Up (healthy)             0.0.0.0:8080->8080/tcp
+NAME                            IMAGE                           STATUS                   PORTS
+sislogica-postgres              postgres:16-alpine              Up (healthy)             0.0.0.0:5432->5432/tcp
+sislogica-parser                sislogica-parser                Up (healthy)             0.0.0.0:50051->50051/tcp
+sislogica-syllogism-validator   sislogica-syllogism-validator   Up (healthy)             0.0.0.0:50052->50052/tcp
+sislogica-syllogism-reducer     sislogica-syllogism-reducer     Up (healthy)             0.0.0.0:50053->50053/tcp
+sislogica-api                   sislogica-api                   Up (healthy)             0.0.0.0:8080->8080/tcp
 ```
 
 - **API REST:** `http://localhost:8080`
@@ -137,7 +151,9 @@ sislogica-api        sislogica-api       Up (healthy)             0.0.0.0:8080->
 - **Especificação OpenAPI:** `http://localhost:8080/q/openapi`
 - **Health Check HTTP:** `http://localhost:8080/health`
 - **Métricas Prometheus:** `http://localhost:8080/q/metrics`
-- **Servidor gRPC Go:** `localhost:50051`
+- **Servidor gRPC Go (Parser Lógico):** `localhost:50051`
+- **Microsserviço Go (Validador de Silogismos):** `http://localhost:50052`
+- **Microsserviço Go (Redutor de Silogismos):** `http://localhost:50053`
 
 Para encerrar os containers:
 ```bash
@@ -159,6 +175,9 @@ O [`docker-compose.yml`](docker-compose.yml) e o [`application.properties`](api/
 | `PARSER_GRPC_HOST` | `localhost` (`parser` no Compose) | Host do microsserviço Go gRPC |
 | `PARSER_GRPC_PORT` | `50051` | Porta do microsserviço Go gRPC |
 | `PARSER_GRPC_DEADLINE_MS` | `2000` | Prazo máximo (em ms) de cada chamada gRPC antes do fallback |
+| `SYLLOGISM_VALIDATOR_URL` | `http://syllogism-validator:50052` | URL do microsserviço validador de silogismos |
+| `SYLLOGISM_REDUCER_URL` | `http://syllogism-reducer:50053` | URL do microsserviço redutor de silogismos |
+| `SYLLOGISM_TIMEOUT_MS` | `2000` | Timeout (em ms) das chamadas aos microsserviços de silogismo |
 
 ---
 
@@ -181,6 +200,12 @@ go test -v -race ./...
 ```bash
 cd protos
 buf lint
+```
+
+### 4. Testes dos Microsserviços Go de Silogismos (Validação V1..V12 + Redução)
+```bash
+cd services/syllogism
+go test -v ./internal/logic/...
 ```
 
 ---
@@ -277,7 +302,67 @@ curl -s -X POST http://localhost:8080/api/v1/exercicios/1/submeter \
 }
 ```
 
-### Exemplo 4 — Chamada Direta ao Microsserviço Go via `grpcurl`
+### Exemplo 4 — Cadastrar Silogismo com Validação, Identificação e Redução (`POST /api/v1/silogismos`)
+
+```bash
+# Cadastrando um silogismo da 2ª figura (Cesare)
+curl -s -X POST http://localhost:8080/api/v1/silogismos \
+  -H "Content-Type: application/json" \
+  -d '{
+    "titulo": "Exemplo Cesare",
+    "premissaMaior": { "quantificador": "E", "sujeito": "T", "predicado": "M", "transliteracao": "Nenhum T é M" },
+    "premissaMenor": { "quantificador": "A", "sujeito": "t", "predicado": "M", "transliteracao": "Todo t é M" },
+    "conclusao": { "quantificador": "E", "sujeito": "t", "predicado": "T", "transliteracao": "Nenhum t é T" },
+    "turmaId": 1
+  }'
+```
+
+**Resposta esperada (`201 Created` — submetido aos microsserviços de validação e redução):**
+```json
+{
+  "id": 1,
+  "titulo": "Exemplo Cesare",
+  "turmaId": 1,
+  "detalhe": {
+    "modo": "EAE-2",
+    "nome": "Cesare",
+    "valido": true,
+    "reduzivel": true,
+    "reducao": {
+      "modo": "EAE-1",
+      "nome": "Celarent",
+      "proposicaoMaior": { "quantificador": "E", "sujeito": "M", "predicado": "T" },
+      "proposicaoMenor": { "quantificador": "A", "sujeito": "t", "predicado": "M" },
+      "conclusao": { "quantificador": "E", "sujeito": "t", "predicado": "T" }
+    },
+    "erros": []
+  }
+}
+```
+
+### Exemplo 5 — Chamada Direta aos Microsserviços de Silogismos via `curl`
+
+```bash
+# 1. Validação formal das regras V1 a V12 (Porta 50052)
+curl -s -X POST http://localhost:50052/validate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "major": { "quantifier": "A", "subject": "homens", "predicate": "mortais" },
+    "minor": { "quantifier": "A", "subject": "gregos", "predicate": "homens" },
+    "conclusion": { "quantifier": "A", "subject": "gregos", "predicate": "mortais" }
+  }'
+
+# 2. Redução para a 1ª figura (Porta 50053)
+curl -s -X POST http://localhost:50053/reduce \
+  -H "Content-Type: application/json" \
+  -d '{
+    "major": { "quantifier": "E", "subject": "T", "predicate": "M" },
+    "minor": { "quantifier": "A", "subject": "t", "predicate": "M" },
+    "conclusion": { "quantifier": "E", "subject": "t", "predicate": "T" }
+  }'
+```
+
+### Exemplo 6 — Chamada Direta ao Microsserviço Go de Parser via `grpcurl`
 
 ```bash
 # Health check gRPC (retorna status: "SERVING")
@@ -293,6 +378,7 @@ grpcurl -plaintext -d '{"expression":"(P & Q) -> R"}' \
 
 ## 9. Documentação Técnica e ADRs
 
+- [**Documentação dos Microsserviços de Silogismos (Validador e Redutor)**](services/syllogism/README.md)
 - [**ADR 001 — Responsabilidade e Isolamento do Microsserviço Go**](docs/decisoes/001-servico-go.md)
 - [**ADR 002 — Implantação da API em Container com PostgreSQL Gerenciado (Neon)**](docs/decisoes/002-implantacao.md)
 - [**Guia Completo de Funcionalidades e Endpoints REST da API**](docs/funcionalidades.md)

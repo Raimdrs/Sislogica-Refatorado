@@ -39,12 +39,18 @@ Permite gerenciar silogismos compostos por três proposições categóricas (`pr
 - `sujeito` e `predicado`: `T` (Termo Maior), `t` (Termo Menor) ou `M` (Termo Médio);
 - `transliteracao` *(opcional)*: texto em linguagem natural.
 
+### Integração com os Microsserviços de Silogismos
+Ao criar ou atualizar um silogismo (`POST` ou `PUT`), a API submete automaticamente as proposições aos **microsserviços dedicados em Go**:
+1. **Validador (`services/syllogism/cmd/validator`):** executa as 12 regras de validação aristotélicas e modernas (**V1 a V12**), detectando falácias, modo e figura.
+2. **Redutor (`services/syllogism/cmd/reducer`):** se o silogismo for válido e pertencer às figuras 2, 3 ou 4, calcula a redução formal para a 1ª figura (*Barbara, Celarent, Darii, Ferio*).
+3. **Persistência Relacional:** o resultado consolidado é gravado na tabela `silogismo_detalhes` (Flyway V4) e disponibilizado no payload de resposta (`detalhe`).
+
 | Método | Rota | Descrição |
 |---|---|---|
-| `POST` | `/api/v1/silogismos` | Cria silogismo vinculado a uma `turmaId` existente (`201 Created` + `Location`) |
+| `POST` | `/api/v1/silogismos` | Cria silogismo com análise formal via microsserviços (`201 Created` + `Location`) |
 | `GET` | `/api/v1/silogismos?pagina=0&tamanho=10&modo=...` | Listagem paginada no PostgreSQL com filtro opcional por modo (`detalhe.modo`) |
 | `GET` | `/api/v1/silogismos/{id}` | Busca silogismo por ID (`200 OK` / `404`) — com cache Caffeine (`silogismos`) |
-| `PUT` | `/api/v1/silogismos/{id}` | Atualiza proposições/título/turma e invalida cache (`200 OK` / `400` / `404`) |
+| `PUT` | `/api/v1/silogismos/{id}` | Atualiza proposições, reavalia nos microsserviços e invalida cache (`200 OK` / `400` / `404`) |
 | `DELETE` | `/api/v1/silogismos/{id}` | Remove silogismo e invalida cache (`204 No Content` / `404`) |
 
 ---

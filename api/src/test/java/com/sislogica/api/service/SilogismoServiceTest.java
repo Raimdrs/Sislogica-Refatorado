@@ -412,4 +412,129 @@ class SilogismoServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.criar(requestDTO));
     }
+
+    @Test
+    @DisplayName("Deve criar silogismo com análise e validação submetidas aos microsserviços")
+    void deveCriarSilogismoComAnaliseSubmetida() {
+        SilogismoRepositoryPort fakeSilogismoRepo = new SilogismoRepositoryPort() {
+            @Override
+            public Silogismo salvar(Silogismo s) {
+                s.setId(20L);
+                return s;
+            }
+
+            @Override
+            public Optional<Silogismo> buscarPorId(Long id) { return Optional.empty(); }
+            @Override
+            public List<Silogismo> listarPorTurma(Long turmaId, int pagina, int tamanho) { return List.of(); }
+            @Override
+            public List<Silogismo> listar(int pagina, int tamanho, String modo) { return List.of(); }
+            @Override
+            public boolean deletarPorId(Long id) { return false; }
+        };
+
+        TurmaRepositoryPort fakeTurmaRepo = new TurmaRepositoryPort() {
+            @Override
+            public Turma salvar(Turma t) { return t; }
+            @Override
+            public Optional<Turma> buscarPorId(Long id) { return Optional.of(new Turma(1L, "Lógica I", "LOG101", "Prof. Aristóteles", Instant.now())); }
+            @Override
+            public Optional<Turma> buscarPorCodigo(String codigo) { return Optional.empty(); }
+            @Override
+            public List<Turma> listar(int pagina, int tamanho, String professor) { return List.of(); }
+            @Override
+            public boolean deletarPorId(Long id) { return false; }
+        };
+
+        com.sislogica.api.domain.logic.SilogismoAnalisePort fakeAnalisePort = (maior, menor, conclusao) ->
+                new SilogismoDetalhe("AAA-1", "Barbara", true, false, null);
+
+        service = new SilogismoService(fakeSilogismoRepo, fakeTurmaRepo, fakeAnalisePort);
+
+        SilogismoRequestDTO requestDTO = new SilogismoRequestDTO(
+                "Barbara Com Analise",
+                premissaMaiorDTO,
+                premissaMenorDTO,
+                conclusaoDTO,
+                1L
+        );
+
+        SilogismoResponseDTO responseDTO = service.criar(requestDTO);
+
+        assertNotNull(responseDTO);
+        assertNotNull(responseDTO.detalhe);
+        assertEquals("AAA-1", responseDTO.detalhe.modo());
+        assertEquals("Barbara", responseDTO.detalhe.nome());
+        assertTrue(responseDTO.detalhe.valido());
+        assertFalse(responseDTO.detalhe.reduzivel());
+    }
+
+    @Test
+    @DisplayName("Deve criar silogismo da 2ª figura com redução formal vinculada")
+    void deveCriarSilogismoDaSegundaFiguraComReducao() {
+        SilogismoRepositoryPort fakeSilogismoRepo = new SilogismoRepositoryPort() {
+            @Override
+            public Silogismo salvar(Silogismo s) {
+                s.setId(30L);
+                return s;
+            }
+            @Override
+            public Optional<Silogismo> buscarPorId(Long id) { return Optional.empty(); }
+            @Override
+            public List<Silogismo> listarPorTurma(Long turmaId, int pagina, int tamanho) { return List.of(); }
+            @Override
+            public List<Silogismo> listar(int pagina, int tamanho, String modo) { return List.of(); }
+            @Override
+            public boolean deletarPorId(Long id) { return false; }
+        };
+
+        TurmaRepositoryPort fakeTurmaRepo = new TurmaRepositoryPort() {
+            @Override
+            public Turma salvar(Turma t) { return t; }
+            @Override
+            public Optional<Turma> buscarPorId(Long id) { return Optional.of(new Turma(1L, "Lógica I", "LOG101", "Prof. Aristóteles", Instant.now())); }
+            @Override
+            public Optional<Turma> buscarPorCodigo(String codigo) { return Optional.empty(); }
+            @Override
+            public List<Turma> listar(int pagina, int tamanho, String professor) { return List.of(); }
+            @Override
+            public boolean deletarPorId(Long id) { return false; }
+        };
+
+        com.sislogica.api.domain.model.Reducao reducaoCelarent = new com.sislogica.api.domain.model.Reducao(
+                "EAE-1", "Celarent",
+                new Proposicao(Quantificador.E, Termo.M, Termo.T),
+                new Proposicao(Quantificador.A, Termo.t, Termo.M),
+                new Proposicao(Quantificador.E, Termo.t, Termo.T)
+        );
+
+        com.sislogica.api.domain.logic.SilogismoAnalisePort fakeAnalisePort = (maior, menor, conclusao) ->
+                new SilogismoDetalhe("EAE-2", "Cesare", true, true, reducaoCelarent);
+
+        service = new SilogismoService(fakeSilogismoRepo, fakeTurmaRepo, fakeAnalisePort);
+
+        ProposicaoDTO cesareMaior = new ProposicaoDTO(Quantificador.E, Termo.T, Termo.M, "Nenhum T é M");
+        ProposicaoDTO cesareMenor = new ProposicaoDTO(Quantificador.A, Termo.t, Termo.M, "Todo t é M");
+        ProposicaoDTO cesareConc = new ProposicaoDTO(Quantificador.E, Termo.t, Termo.T, "Nenhum t é T");
+
+        SilogismoRequestDTO requestDTO = new SilogismoRequestDTO(
+                "Cesare Com Reducao",
+                cesareMaior,
+                cesareMenor,
+                cesareConc,
+                1L
+        );
+
+        SilogismoResponseDTO responseDTO = service.criar(requestDTO);
+
+        assertNotNull(responseDTO);
+        assertNotNull(responseDTO.detalhe);
+        assertEquals("EAE-2", responseDTO.detalhe.modo());
+        assertEquals("Cesare", responseDTO.detalhe.nome());
+        assertTrue(responseDTO.detalhe.valido());
+        assertTrue(responseDTO.detalhe.reduzivel());
+        assertNotNull(responseDTO.detalhe.reducao());
+        assertEquals("EAE-1", responseDTO.detalhe.reducao().modo());
+        assertEquals("Celarent", responseDTO.detalhe.reducao().nome());
+    }
 }
