@@ -7,8 +7,7 @@
 >
 > - **Vídeo de Apresentação (Sprint 0):** [Assistir no Google Drive](https://drive.google.com/file/d/1NDhcFxtrJrSfdpQKHr82sNbHFNqZ2etL/view?usp=sharing)
 > - **Vídeo de Apresentação (Sprint 1):** [Assistir no Google Drive](https://drive.google.com/file/d/1gedKu9fPUbhaaMCj62J4Hz8UeQ_Jnl4e/view?usp=sharing)
-> - **Vídeo de Apresentação Final (Sprint 2 — 5 min):** *(Adicionar link da gravação da T12 aqui)*
-
+> - **Vídeo de Apresentação (Sprint 2):** [Assistir no Google Drive](https://drive.google.com/file/d/1ssPAGtdeg89A70u52m68oOXFVOiniEs6/view?usp=sharing)
 ---
 
 ## 1. O que é o Sílógica
