@@ -25,7 +25,8 @@ public class ArchitectureTest {
                 "java.sql..",
                 "javax.sql..",
                 "io.grpc..",
-                "com.google.protobuf.."
+                "com.google.protobuf..",
+                "com.sislogica.api.parser.v1.."
             )
             .because("O domínio deve ser 100% puro e agnóstico a frameworks, banco de dados e gRPC.");
 

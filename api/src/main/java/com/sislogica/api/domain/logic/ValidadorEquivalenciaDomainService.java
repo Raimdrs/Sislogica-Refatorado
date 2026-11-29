@@ -2,6 +2,7 @@ package com.sislogica.api.domain.logic;
 
 import com.sislogica.api.domain.model.LinhaTabelaVerdade;
 import com.sislogica.api.domain.model.ResultadoEquivalencia;
+import com.sislogica.api.domain.model.ResultadoParseExpressao;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,7 +16,7 @@ import java.util.TreeSet;
  * construir e comparar as tabelas-verdade de duas fórmulas (A e B) e identificar
  * o primeiro contraexemplo em caso de não equivalência.
  */
-public class ValidadorEquivalenciaDomainService {
+public class ValidadorEquivalenciaDomainService implements LogicParserPort {
 
     public static final int MAX_VARIAVEIS = 12;
 
@@ -27,6 +28,28 @@ public class ValidadorEquivalenciaDomainService {
 
     public ValidadorEquivalenciaDomainService(ParserProposicional parser) {
         this.parser = parser;
+    }
+
+    @Override
+    public ResultadoParseExpressao analisarExpressao(String expressao) {
+        if (expressao == null || expressao.isBlank()) {
+            throw new IllegalArgumentException("A fórmula proposicional não pode ser vazia.");
+        }
+        String limpa = expressao.trim();
+        FormulaProposicional ast = parser.parse(limpa);
+        Set<String> conjuntoVariaveis = new TreeSet<>();
+        ast.coletarVariaveis(conjuntoVariaveis);
+        return new ResultadoParseExpressao(
+                limpa,
+                true,
+                List.copyOf(conjuntoVariaveis),
+                ast.toAstJson()
+        );
+    }
+
+    @Override
+    public ResultadoEquivalencia validarEquivalencia(String formulaA, String formulaB) {
+        return validar(formulaA, formulaB);
     }
 
     public ResultadoEquivalencia validar(String formulaA, String formulaB) {

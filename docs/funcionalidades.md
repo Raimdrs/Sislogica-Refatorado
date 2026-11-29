@@ -126,3 +126,41 @@ Resposta (`200 OK`):
 
 #### Exemplo 3 — Erro sintático (`(P -> Q` sem fechar parêntese)
 Retorna **`400 Bad Request`** no padrão **Problem Details (`application/problem+json`)** indicando a posição do erro sintático.
+
+---
+
+## 5. Análise Sintática Formal e Geração de AST (`/api/v1/equivalencia/parse`) — *Issue 06 / T6*
+
+Analisa sintaticamente uma fórmula proposicional via **gRPC** no microsserviço Go (`LogicParserService/ParseExpression`, com deadline obrigatório e fallback local automático caso o serviço Go esteja offline) e retorna suas variáveis ordenadas e a **Árvore Sintática Abstrata (AST)** serializada em JSON.
+
+```bash
+curl -X POST http://localhost:8080/api/v1/equivalencia/parse \
+  -H "Content-Type: application/json" \
+  -d '{
+    "expressao": "(P & Q) -> R"
+  }'
+```
+
+Resposta (`200 OK`):
+```json
+{
+  "expressao": "(P & Q) -> R",
+  "valida": true,
+  "variaveis": ["P", "Q", "R"],
+  "astJson": "{\"kind\":\"BINARY\",\"operator\":\"IMPLIES\",\"left\":{\"kind\":\"BINARY\",\"operator\":\"AND\",\"left\":{\"kind\":\"VARIABLE\",\"value\":\"P\"},\"right\":{\"kind\":\"VARIABLE\",\"value\":\"Q\"}},\"right\":{\"kind\":\"VARIABLE\",\"value\":\"R\"}}"
+}
+```
+
+---
+
+## 6. Exercícios e Correção Automática (`/api/v1/exercicios`) — *Issue 04*
+
+Permite cadastrar questões práticas de lógica (`MULTIPLA_ESCOLHA`, `TABELA_VERDADE` e `EQUIVALENCIA`) e submeter respostas de estudantes para correção automática instantânea com feedback detalhado e histórico de tentativas.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `POST` | `/api/v1/exercicios` | Cadastra novo exercício com `tipo`, `gabarito` e `pontuacaoMaxima` (`201 Created`) |
+| `GET` | `/api/v1/exercicios?pagina=0&tamanho=10&tipo=...` | Lista exercícios paginados (sem expor o gabarito aos estudantes) |
+| `GET` | `/api/v1/exercicios/{id}` | Consulta enunciado e metadados de um exercício |
+| `POST` | `/api/v1/exercicios/{id}/submeter` | Avalia a resposta do estudante contra o gabarito formal, persiste a tentativa e retorna nota + explicação |
+| `GET` | `/api/v1/exercicios/{id}/submissoes` | Lista o histórico paginado de submissões de um exercício |

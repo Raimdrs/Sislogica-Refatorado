@@ -29,17 +29,17 @@ Os enunciados completos prontos para criação das Issues / cartões no GitHub P
 
 | Cartão | Tarefa | Critério da Rubrica | Responsável | Issue / PR | Status |
 |---|---|---|---|---|---|
-| **T1** | Quebrar o trabalho em cartões da sprint | Atividade no repositório (30%) | *A definir* | — | Em andamento |
-| **T2** | Escolher e justificar a responsabilidade do serviço Go (ADR) | Microsserviço Go (25%) · Docs (10%) | *A definir* | — | A fazer |
-| **T3** | Escrever o domínio do serviço Go, com testes | Microsserviço Go (25%) | *A definir* | — | A fazer |
-| **T4** | Escrever o contrato `.proto`, `buf lint` e gerar stubs | Contrato Protobuf e gRPC (25%) | *A definir* | — | A fazer |
-| **T5** | Expor o serviço Go por gRPC | Contrato Protobuf e gRPC (25%) | *A definir* | — | A fazer |
-| **T6** | Chamar o serviço Go a partir da API Quarkus | Contrato Protobuf e gRPC (25%) | *A definir* | — | A fazer |
-| **T7** | Completar os testes que saíram da Sprint 1 | Ambiente e testes (15%) | *A definir* | — | A fazer |
-| **T8** | Subir tudo com `docker compose` | Ambiente e testes (15%) | *A definir* | — | A fazer |
-| **T9** | Ampliar o CI (`buf lint`, `go test`, suíte API) | Contrato (25%) · Testes (15%) | *A definir* | — | A fazer |
-| **T10** | Pôr a API no ar com banco gerenciado (Neon) + ADR | Sistema no ar (25%) | *A definir* | — | A fazer |
-| **T11** | Documentar o sistema (README, OpenAPI, ADRs, `LICENSE`) | Documentação (10%) | *A definir* | — | A fazer |
+| **T1** | Quebrar o trabalho em cartões da sprint | Atividade no repositório (30%) | Moab Fred | PR #28 | Concluído |
+| **T2** | Escolher e justificar a responsabilidade do serviço Go (ADR) | Microsserviço Go (25%) · Docs (10%) | Raí de Medeiros | PR #32 | Concluído |
+| **T3** | Escrever o domínio do serviço Go, com testes | Microsserviço Go (25%) | Raí de Medeiros | PR #32 | Concluído |
+| **T4** | Escrever o contrato `.proto`, `buf lint` e gerar stubs | Contrato Protobuf e gRPC (25%) | Raí de Medeiros | PR #32 | Concluído |
+| **T5** | Expor o serviço Go por gRPC | Contrato Protobuf e gRPC (25%) | Raí de Medeiros | PR #32 | Concluído |
+| **T6** | Chamar o serviço Go a partir da API Quarkus | Contrato Protobuf e gRPC (25%) | Equipe | Branch `rai-developer` | Concluído |
+| **T7** | Completar os testes que saíram da Sprint 1 | Ambiente e testes (15%) | Raí de Medeiros | PR #29 | Concluído |
+| **T8** | Subir tudo com `docker compose` | Ambiente e testes (15%) | Equipe | Branch `rai-developer` | Concluído |
+| **T9** | Ampliar o CI (`buf lint`, `go test`, suíte API) | Contrato (25%) · Testes (15%) | Equipe | Branch `rai-developer` | Concluído |
+| **T10** | Pôr a API no ar com banco gerenciado (Neon) + ADR | Sistema no ar (25%) | Equipe | Branch `rai-developer` | Concluído |
+| **T11** | Documentar o sistema (README, OpenAPI, ADRs, `LICENSE`) | Documentação (10%) | Equipe | Branch `rai-developer` | Concluído |
 | **T12** | Gravar o vídeo de 5 minutos | Comunicação (20%) | **Equipe (todos)** | — | A fazer |
 
 ---
@@ -66,12 +66,12 @@ Caminho crítico (Microsserviço Go + gRPC):
 
 ## 4. Checklist Final da Sprint 2
 
-- [ ] Microsserviço Go com responsabilidade justificada em ADR (`docs/decisoes/`)
-- [ ] `protos/` versionado (`v1`), comentado, com `buf lint` verde no CI e stubs gerados
-- [ ] Teste de integração gRPC ponta a ponta (com deadline e tratamento de erro)
-- [ ] `docker compose up --build` sobe Postgres, Go e API do zero com serviços saudáveis
-- [ ] API implantada com banco gerenciado (Neon), com evidências (e URL no README, se disponível); API funciona mesmo sem o serviço Go
-- [ ] Migrações aplicadas por task ou CI; nenhum segredo no repositório
-- [ ] Testes unitários, de integração (Dev Services / PostgreSQL) e de arquitetura (ArchUnit bloqueando framework, banco e `io.grpc`), verdes local e no CI
-- [ ] Documentação completa: `README.md` (< 10 min), OpenAPI por URL, 2 ADRs em `docs/decisoes/`, `LICENSE` na raiz e `docs/uso-de-ia.md`
+- [x] Microsserviço Go com responsabilidade justificada em ADR (`docs/decisoes/001-servico-go.md`)
+- [x] `protos/` versionado (`v1`), comentado, com `buf lint` verde no CI e stubs gerados
+- [x] Teste de integração gRPC ponta a ponta (com deadline e tratamento de erro)
+- [x] `docker compose up --build` sobe Postgres, Go e API do zero com serviços saudáveis
+- [x] API configurada para banco gerenciado (Neon), com blueprint `render.yaml` e ADR `002-implantacao.md`; API funciona mesmo sem o serviço Go
+- [x] Migrações aplicadas automaticamente via Flyway; nenhum segredo no repositório
+- [x] Testes unitários, de integração (Dev Services / PostgreSQL) e de arquitetura (ArchUnit bloqueando framework, banco e `io.grpc`), verdes local e no CI
+- [x] Documentação completa: `README.md` (< 10 min), OpenAPI por URL, 2 ADRs em `docs/decisoes/`, `LICENSE` na raiz e `docs/uso-de-ia.md`
 - [ ] Vídeo de 5 min com todos os integrantes falando e link no `README.md`

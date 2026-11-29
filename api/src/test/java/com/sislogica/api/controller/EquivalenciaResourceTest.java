@@ -19,6 +19,21 @@ import static org.hamcrest.Matchers.hasSize;
 public class EquivalenciaResourceTest {
 
     @Test
+    @DisplayName("POST /api/v1/equivalencia/parse: Deve analisar fórmula e retornar variáveis e AST em JSON (com degradação graciosa se Go offline)")
+    public void testAnalisarExpressaoValida() {
+        given()
+                .contentType(ContentType.JSON)
+                .body(Map.of("expressao", "(P & Q) -> R"))
+        .when()
+                .post("/api/v1/equivalencia/parse")
+        .then()
+                .statusCode(200)
+                .body("valida", equalTo(true))
+                .body("variaveis", contains("P", "Q", "R"))
+                .body("astJson", containsString("IMPLIES"));
+    }
+
+    @Test
     @DisplayName("POST /api/v1/equivalencia/validar: Lei de De Morgan deve retornar 200 e equivalentes=true")
     public void testValidarEquivalenciaDeMorgan() {
         given()

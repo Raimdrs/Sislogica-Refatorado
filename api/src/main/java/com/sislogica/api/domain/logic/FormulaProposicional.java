@@ -16,6 +16,8 @@ public sealed interface FormulaProposicional
 
     void coletarVariaveis(Set<String> destino);
 
+    String toAstJson();
+
     enum OperadorBinario {
         CONJUNCAO,
         DISJUNCAO,
@@ -37,6 +39,11 @@ public sealed interface FormulaProposicional
         public void coletarVariaveis(Set<String> destino) {
             destino.add(nome);
         }
+
+        @Override
+        public String toAstJson() {
+            return "{\"kind\":\"VARIABLE\",\"value\":\"" + nome + "\"}";
+        }
     }
 
     record Negacao(FormulaProposicional operando) implements FormulaProposicional {
@@ -48,6 +55,11 @@ public sealed interface FormulaProposicional
         @Override
         public void coletarVariaveis(Set<String> destino) {
             operando.coletarVariaveis(destino);
+        }
+
+        @Override
+        public String toAstJson() {
+            return "{\"kind\":\"NEGATION\",\"right\":" + operando.toAstJson() + "}";
         }
     }
 
@@ -72,6 +84,19 @@ public sealed interface FormulaProposicional
         public void coletarVariaveis(Set<String> destino) {
             esquerda.coletarVariaveis(destino);
             direita.coletarVariaveis(destino);
+        }
+
+        @Override
+        public String toAstJson() {
+            String op = switch (operador) {
+                case CONJUNCAO -> "AND";
+                case DISJUNCAO -> "OR";
+                case IMPLICACAO -> "IMPLIES";
+                case BICONDICIONAL -> "IFF";
+            };
+            return "{\"kind\":\"BINARY\",\"operator\":\"" + op
+                    + "\",\"left\":" + esquerda.toAstJson()
+                    + ",\"right\":" + direita.toAstJson() + "}";
         }
     }
 }
