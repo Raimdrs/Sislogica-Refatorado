@@ -2,13 +2,48 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "rai-developer", "moab-developer", "otton-developer", "feat/**" ]
   pull_request:
     branches: [ "main" ]
 
 jobs:
+  proto-lint:
+    name: Protobuf Contract Lint (Buf)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Buf CLI
+        uses: bufbuild/buf-setup-action@v1
+
+      - name: Run buf lint (STANDARD & COMMENTS)
+        working-directory: protos
+        run: buf lint
+
+  go-parser:
+    name: Build & Test (Go / Parser gRPC Service)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache-dependency-path: services/parser/go.sum
+
+      - name: Run Go Unit & gRPC bufconn Tests
+        working-directory: services/parser
+        run: go test -v -race ./...
+
+      - name: Build Go Parser Service
+        working-directory: services/parser
+        run: go build -v ./...
+
   java-quarkus:
-    name: Build & Test (Java / Quarkus)
+    name: Build & Test (Java 21 / Quarkus API + Dev Services + gRPC + ArchUnit)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -24,26 +59,6 @@ jobs:
       - name: Make mvnw executable
         run: chmod +x api/mvnw
 
-      - name: Compile and Test Quarkus API
+      - name: Compile and Run Full Quarkus Test Suite
         working-directory: api
         run: ./mvnw test -B
-
-  go-parser:
-    name: Build & Test (Go / Parser Service)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.22'
-
-      - name: Run Go Unit Tests
-        working-directory: services/parser
-        run: go test -v ./...
-
-      - name: Build Go Parser Service
-        working-directory: services/parser
-        run: go build -v ./...

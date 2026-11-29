@@ -2,23 +2,36 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/sislogica/services/parser/internal/domain"
 	"github.com/sislogica/services/parser/internal/grpcserver"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/health/grpc_health_v1"
 )
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-
 	port := os.Getenv("GRPC_PORT")
 	if port == "" {
 		port = "50051"
 	}
+
+	if len(os.Args) > 1 && (os.Args[1] == "-healthcheck" || os.Args[1] == "--healthcheck") {
+		if err := runHealthCheck(port); err != nil {
+			fmt.Fprintf(os.Stderr, "healthcheck falhou: %v\n", err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
 	lis, err := net.Listen("tcp", ":"+port)
 	if err != nil {
@@ -50,4 +63,30 @@ func main() {
 		srv.GracefulStop()
 		logger.Info("servidor gRPC encerrado graciosamente")
 	}
+}
+
+func runHealthCheck(port string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	conn, err := grpc.NewClient(
+		"127.0.0.1:"+port,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+
+	client := grpc_health_v1.NewHealthClient(conn)
+	resp, err := client.Check(ctx, &grpc_health_v1.HealthCheckRequest{
+		Service: grpcserver.ServiceName,
+	})
+	if err != nil {
+		return err
+	}
+	if resp.GetStatus() != grpc_health_v1.HealthCheckResponse_SERVING {
+		return fmt.Errorf("status inesperado: %v", resp.GetStatus())
+	}
+	return nil
 }

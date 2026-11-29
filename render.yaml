@@ -1,0 +1,30 @@
+# Render Blueprint — Implantação Automatizada da API Sílógica com PostgreSQL Neon (T10)
+services:
+  - type: web
+    name: sislogica-api
+    runtime: docker
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSL_PARAMS
+        value: "?sslmode=require"
+      - key: PARSER_GRPC_HOST
+        value: "localhost"
+      - key: PARSER_GRPC_PORT
+        value: "50051"
+      - key: PARSER_GRPC_DEADLINE_MS
+        value: "500"
