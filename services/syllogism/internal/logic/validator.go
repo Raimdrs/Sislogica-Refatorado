@@ -351,14 +351,6 @@ func validateV3(terms IdentifiedTerms, major, minor, conclusion Proposition) Val
 	}
 }
 
-	return ValidationRuleResult{
-		Code:    "V3",
-		Name:    "Termos da Conclusão",
-		Passed:  true,
-		Details: fmt.Sprintf("A conclusão conecta o Termo Menor %q (sujeito) ao Termo Maior %q (predicado).", conclusion.Subject, conclusion.Predicate),
-	}
-}
-
 // -------------------------------------------------------------------------------------
 // 2. Validações de Distribuição (V4, V5, V6)
 // -------------------------------------------------------------------------------------

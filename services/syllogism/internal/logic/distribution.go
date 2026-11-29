@@ -1,9 +1,5 @@
 package logic
 
-import (
-	"strings"
-)
-
 // IsSubjectDistributed indica se o sujeito de uma proposição categórica é distribuído (+).
 // Regra: Distribuído nas proposições Universais (A e E).
 func IsSubjectDistributed(q Quantifier) bool {
