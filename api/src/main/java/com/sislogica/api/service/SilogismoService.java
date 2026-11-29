@@ -1,6 +1,9 @@
 package com.sislogica.api.service;
 
+import com.sislogica.api.domain.logic.SilogismoAnalisePort;
+import com.sislogica.api.domain.model.Proposicao;
 import com.sislogica.api.domain.model.Silogismo;
+import com.sislogica.api.domain.model.SilogismoDetalhe;
 import com.sislogica.api.domain.repository.SilogismoRepositoryPort;
 import com.sislogica.api.domain.repository.TurmaRepositoryPort;
 import com.sislogica.api.dto.SilogismoRequestDTO;
@@ -25,6 +28,9 @@ public class SilogismoService {
     @Inject
     public TurmaRepositoryPort turmaRepository;
 
+    @Inject
+    public SilogismoAnalisePort silogismoAnalisePort;
+
     public SilogismoService() {
     }
 
@@ -33,22 +39,36 @@ public class SilogismoService {
     }
 
     public SilogismoService(SilogismoRepositoryPort silogismoRepository, TurmaRepositoryPort turmaRepository) {
+        this(silogismoRepository, turmaRepository, null);
+    }
+
+    public SilogismoService(SilogismoRepositoryPort silogismoRepository, TurmaRepositoryPort turmaRepository, SilogismoAnalisePort silogismoAnalisePort) {
         this.silogismoRepository = silogismoRepository;
         this.turmaRepository = turmaRepository;
+        this.silogismoAnalisePort = silogismoAnalisePort;
     }
 
     @Transactional
     public SilogismoResponseDTO criar(SilogismoRequestDTO dto) {
         validarTurmaExistente(dto.turmaId);
 
+        Proposicao maior = dto.premissaMaior != null ? dto.premissaMaior.toDomain() : null;
+        Proposicao menor = dto.premissaMenor != null ? dto.premissaMenor.toDomain() : null;
+        Proposicao conclusao = dto.conclusao != null ? dto.conclusao.toDomain() : null;
+
+        SilogismoDetalhe detalhe = null;
+        if (silogismoAnalisePort != null && maior != null && menor != null && conclusao != null) {
+            detalhe = silogismoAnalisePort.analisar(maior, menor, conclusao);
+        }
+
         Silogismo domain = new Silogismo(
                 null,
                 dto.titulo,
-                dto.premissaMaior != null ? dto.premissaMaior.toDomain() : null,
-                dto.premissaMenor != null ? dto.premissaMenor.toDomain() : null,
-                dto.conclusao != null ? dto.conclusao.toDomain() : null,
+                maior,
+                menor,
+                conclusao,
                 dto.turmaId,
-                null,
+                detalhe,
                 Instant.now()
         );
         Silogismo salvo = silogismoRepository.salvar(domain);
@@ -78,12 +98,24 @@ public class SilogismoService {
 
         validarTurmaExistente(dto.turmaId);
 
+        Proposicao maior = dto.premissaMaior != null ? dto.premissaMaior.toDomain() : null;
+        Proposicao menor = dto.premissaMenor != null ? dto.premissaMenor.toDomain() : null;
+        Proposicao conclusao = dto.conclusao != null ? dto.conclusao.toDomain() : null;
+
+        SilogismoDetalhe detalhe = null;
+        if (silogismoAnalisePort != null && maior != null && menor != null && conclusao != null) {
+            detalhe = silogismoAnalisePort.analisar(maior, menor, conclusao);
+        }
+
         Silogismo domain = existente.get();
         domain.setTitulo(dto.titulo);
-        domain.setPremissaMaior(dto.premissaMaior != null ? dto.premissaMaior.toDomain() : null);
-        domain.setPremissaMenor(dto.premissaMenor != null ? dto.premissaMenor.toDomain() : null);
-        domain.setConclusao(dto.conclusao != null ? dto.conclusao.toDomain() : null);
+        domain.setPremissaMaior(maior);
+        domain.setPremissaMenor(menor);
+        domain.setConclusao(conclusao);
         domain.setTurmaId(dto.turmaId);
+        if (detalhe != null) {
+            domain.setDetalhe(detalhe);
+        }
 
         Silogismo atualizado = silogismoRepository.salvar(domain);
         return Optional.of(SilogismoResponseDTO.fromDomain(atualizado));
