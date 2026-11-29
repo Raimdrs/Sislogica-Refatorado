@@ -173,16 +173,58 @@ public class HttpSilogismoClientAdapter implements SilogismoAnalisePort {
     }
 
     private Proposicao parseProposicaoNode(JsonNode node) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
         Quantificador q = Quantificador.valueOf(node.path("quantifier").asText("A"));
         Termo subj = parseTermo(node.path("subject").asText("M"));
         Termo pred = parseTermo(node.path("predicate").asText("T"));
-        return new Proposicao(q, subj, pred);
+        String transliteracao = node.hasNonNull("transliteration") && !node.path("transliteration").asText().isBlank()
+                ? node.path("transliteration").asText()
+                : gerarTransliteracao(q, subj, pred);
+        return new Proposicao(null, q, subj, pred, transliteracao);
     }
 
     private Termo parseTermo(String val) {
-        if ("T".equalsIgnoreCase(val)) return Termo.T;
-        if ("t".equalsIgnoreCase(val)) return Termo.t;
-        return Termo.M;
+        if (val == null) {
+            return Termo.M;
+        }
+        String trimmed = val.trim();
+        // Preserva a distinção estrita e canônica entre Termo Menor 't' e Termo Maior 'T'
+        if ("t".equals(trimmed)) {
+            return Termo.t;
+        }
+        if ("T".equals(trimmed)) {
+            return Termo.T;
+        }
+        if ("M".equalsIgnoreCase(trimmed)) {
+            return Termo.M;
+        }
+        if ("termo menor".equalsIgnoreCase(trimmed) || "menor".equalsIgnoreCase(trimmed)) {
+            return Termo.t;
+        }
+        if ("termo maior".equalsIgnoreCase(trimmed) || "maior".equalsIgnoreCase(trimmed)) {
+            return Termo.T;
+        }
+        if ("termo medio".equalsIgnoreCase(trimmed) || "termo médio".equalsIgnoreCase(trimmed) || "medio".equalsIgnoreCase(trimmed) || "médio".equalsIgnoreCase(trimmed)) {
+            return Termo.M;
+        }
+        try {
+            return Termo.valueOf(trimmed);
+        } catch (IllegalArgumentException e) {
+            return Termo.M;
+        }
+    }
+
+    private String gerarTransliteracao(Quantificador q, Termo subj, Termo pred) {
+        String s = subj != null ? subj.name() : "";
+        String p = pred != null ? pred.name() : "";
+        return switch (q) {
+            case A -> String.format("Todo %s é %s", s, p);
+            case E -> String.format("Nenhum %s é %s", s, p);
+            case I -> String.format("Algum %s é %s", s, p);
+            case O -> String.format("Algum %s não é %s", s, p);
+        };
     }
 
     // Degradação Graciosa (Fallback Local)
@@ -264,9 +306,13 @@ public class HttpSilogismoClientAdapter implements SilogismoAnalisePort {
             targetName = "Ferio";
         }
 
-        Proposicao redMaior = new Proposicao(Quantificador.valueOf(targetMood.substring(0, 1)), Termo.M, Termo.T);
-        Proposicao redMenor = new Proposicao(Quantificador.valueOf(targetMood.substring(1, 2)), Termo.t, Termo.M);
-        Proposicao redConc = new Proposicao(Quantificador.valueOf(targetMood.substring(2, 3)), Termo.t, Termo.T);
+        Quantificador qMaior = Quantificador.valueOf(targetMood.substring(0, 1));
+        Quantificador qMenor = Quantificador.valueOf(targetMood.substring(1, 2));
+        Quantificador qConc = Quantificador.valueOf(targetMood.substring(2, 3));
+
+        Proposicao redMaior = new Proposicao(null, qMaior, Termo.M, Termo.T, gerarTransliteracao(qMaior, Termo.M, Termo.T));
+        Proposicao redMenor = new Proposicao(null, qMenor, Termo.t, Termo.M, gerarTransliteracao(qMenor, Termo.t, Termo.M));
+        Proposicao redConc = new Proposicao(null, qConc, Termo.t, Termo.T, gerarTransliteracao(qConc, Termo.t, Termo.T));
 
         return new Reducao(targetMood, targetName, redMaior, redMenor, redConc);
     }
